@@ -4,6 +4,8 @@ NeuroVoice is a web-based machine learning project that analyzes voice recording
 
 The application connects a frontend with a **FastAPI** backend. The backend preprocesses an uploaded WAV recording, extracts acoustic features, and passes those features to a saved machine learning pipeline to generate a prediction.
 
+Deployed LINK - https://neurovoice-client.onrender.com/
+
 > **Research / educational project:** NeuroVoice is a prototype for exploring voice-based machine learning classification. It is not a medical diagnostic device and must not be used to diagnose Parkinson's disease or make treatment decisions. Any prediction should be interpreted as an experimental model output, not a clinical conclusion.
 
 ---
