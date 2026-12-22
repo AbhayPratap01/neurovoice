@@ -203,19 +203,17 @@ Activate the virtual environment:
 source venv/bin/activate
 ```
 
-Install the dependencies using the dependency file present in the backend directory. For example, if it contains `requirements.txt`:
+Install the dependencies:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Start the FastAPI application using the actual application module and ASGI variable defined in the backend source:
+Start the API (http://localhost:8000, interactive docs at `/docs`):
 
 ```bash
-uvicorn <module_name>:<asgi_app_variable> --reload
+uvicorn main:app --reload
 ```
-
-For example, `main:app` is appropriate only if the backend contains `main.py` with a FastAPI instance named `app`. Check the backend source before using the command.
 
 ### 3. Set up the frontend
 
