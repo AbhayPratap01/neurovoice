@@ -1,23 +1,19 @@
-export async function convertBlobToWav(blob) {
-  const arrayBuffer = await blob.arrayBuffer();
+const MAX_SECONDS = 30; // The same limit as the server.
 
-  const audioContext = new (
-    window.AudioContext ||
-    window.webkitAudioContext
-  )();
+/** Converts any audio the browser can play into the mono WAV file the server expects. */
+export async function convertToWav(file) {
+  const context = new AudioContext();
 
   try {
-    const audioBuffer = await audioContext.decodeAudioData(
-      arrayBuffer
-    );
-
-    const wavBuffer = audioBufferToWav(audioBuffer);
-
-    return new Blob([wavBuffer], {
-      type: "audio/wav",
+    const audio = await context.decodeAudioData(await file.arrayBuffer()).catch(() => {
+      throw new Error("This file could not be read as audio.");
     });
+    if (audio.duration > MAX_SECONDS) {
+      throw new Error(`The recording is longer than ${MAX_SECONDS} seconds.`);
+    }
+    return new File([audioBufferToWav(audio)], "recording.wav", { type: "audio/wav" });
   } finally {
-    await audioContext.close();
+    await context.close();
   }
 }
 
@@ -33,10 +29,7 @@ function audioBufferToWav(audioBuffer) {
     );
   }
 
-  /*
-   * Convert stereo/multi-channel audio to mono.
-   * The ML backend works with a single voice signal.
-   */
+  // Mix all channels into one: the model works with a single voice signal.
   const monoData = new Float32Array(
     audioBuffer.length
   );

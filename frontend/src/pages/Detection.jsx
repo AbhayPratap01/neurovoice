@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   AudioLines,
   Check,
-  CheckCircle2,
   CircleAlert,
   FileAudio,
   Info,
@@ -16,385 +15,93 @@ import {
 } from "lucide-react";
 
 import AudioWaveform from "../components/AudioWaveforms";
+import { useRecorder } from "../hooks/useRecorder";
 import { predictVoice } from "../services/api";
-import { convertBlobToWav } from "../utils/audioUtils";
+import { convertToWav } from "../utils/audioUtils";
 
 const MAX_RECORDING_TIME = 5;
 const MIN_RECORDING_TIME = 1.5;
+const MAX_FILE_BYTES = 15 * 1024 * 1024;
 
-const ANALYSIS_STAGES = [
-  "Preparing 16-bit PCM WAV stream",
-  "Trimming silence & normalizing to 8 kHz mono",
-  "Extracting 100 temporal, spectral & pitch descriptors",
-  "Evaluating Exp C2 Random Forest ensemble",
-];
+const formatTime = (seconds) => `00:0${Math.floor(seconds)}.${Math.floor((seconds % 1) * 10)}`;
 
 export default function Detection() {
   const navigate = useNavigate();
-
-  const [mode, setMode] = useState("upload");
-  const [isRecording, setIsRecording] = useState(false);
+  const [mode, setMode] = useState("record");
+  const [audio, setAudio] = useState(null); // { file, url }
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [analysisStage, setAnalysisStage] = useState(0);
-  const [microphoneStream, setMicrophoneStream] = useState(null);
-  const [recordingTime, setRecordingTime] = useState(0);
-  const [audioUrl, setAudioUrl] = useState(null);
-  const [audioFile, setAudioFile] = useState(null);
+  const [isSlow, setIsSlow] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [error, setError] = useState("");
-
-  const mediaRecorderRef = useRef(null);
-  const audioChunksRef = useRef([]);
-  const timerRef = useRef(null);
-  const recordingStartTimeRef = useRef(null);
   const fileInputRef = useRef(null);
 
-  /* -----------------------------
-     Analysis stage visual progression
-  ------------------------------ */
+  const chooseAudio = (file) => {
+    setError("");
+    setAudio({ file, url: URL.createObjectURL(file) });
+  };
+
+  const recorder = useRecorder({
+    minSeconds: MIN_RECORDING_TIME,
+    maxSeconds: MAX_RECORDING_TIME,
+    onRecorded: chooseAudio,
+    onError: setError,
+  });
+  const { isRecording, seconds: recordingTime } = recorder;
+
   useEffect(() => {
-    if (!isAnalyzing) {
-      return;
-    }
+    if (!audio) return;
+    return () => URL.revokeObjectURL(audio.url);
+  }, [audio]);
 
-    const timers = [
-      setTimeout(() => setAnalysisStage(1), 450),
-      setTimeout(() => setAnalysisStage(2), 1100),
-      setTimeout(() => setAnalysisStage(3), 1850),
-    ];
-
-    return () => timers.forEach((t) => clearTimeout(t));
+  // Explain a long wait instead of leaving the user guessing.
+  useEffect(() => {
+    if (!isAnalyzing) return;
+    const timer = setTimeout(() => setIsSlow(true), 5000);
+    return () => clearTimeout(timer);
   }, [isAnalyzing]);
 
-  /* -----------------------------
-     Recording timer
-  ------------------------------ */
-  useEffect(() => {
-    if (!isRecording) {
-      clearInterval(timerRef.current);
-      return;
-    }
-
-    recordingStartTimeRef.current = Date.now();
-
-    timerRef.current = setInterval(() => {
-      if (!recordingStartTimeRef.current) return;
-
-      const elapsed = (Date.now() - recordingStartTimeRef.current) / 1000;
-      const clampedElapsed = Math.min(elapsed, MAX_RECORDING_TIME);
-      setRecordingTime(clampedElapsed);
-
-      if (elapsed >= MAX_RECORDING_TIME) {
-        clearInterval(timerRef.current);
-        if (
-          mediaRecorderRef.current &&
-          mediaRecorderRef.current.state !== "inactive"
-        ) {
-          mediaRecorderRef.current.stop();
-        }
-        setIsRecording(false);
-      }
-    }, 50);
-
-    return () => clearInterval(timerRef.current);
-  }, [isRecording]);
-
-  /* -----------------------------
-     Cleanup
-  ------------------------------ */
-  useEffect(() => {
-    return () => {
-      clearInterval(timerRef.current);
-      if (audioUrl) {
-        URL.revokeObjectURL(audioUrl);
-      }
-      if (microphoneStream) {
-        microphoneStream.getTracks().forEach((track) => track.stop());
-      }
-    };
-  }, [audioUrl, microphoneStream]);
-
-  const formatTime = (seconds) => {
-    const safeSeconds = Math.min(Math.max(seconds, 0), MAX_RECORDING_TIME);
-    const secondsPart = Math.floor(safeSeconds);
-    const milliseconds = Math.floor((safeSeconds % 1) * 10);
-    return `00:${String(secondsPart).padStart(2, "0")}.${milliseconds}`;
+  const startRecording = () => {
+    setError("");
+    recorder.start();
   };
 
-  /* -----------------------------
-     Start recording
-  ------------------------------ */
-  const startRecording = async () => {
-    try {
-      setError("");
-
-      if (microphoneStream) {
-        microphoneStream.getTracks().forEach((track) => track.stop());
-      }
-
-      let stream;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: false,
-            noiseSuppression: false,
-            autoGainControl: false,
-          },
-        });
-      } catch (constraintErr) {
-        if (
-          constraintErr.name === "OverconstrainedError" ||
-          constraintErr.name === "TypeError"
-        ) {
-          console.warn(
-            "Microphone constraints rejected, falling back to default audio:",
-            constraintErr
-          );
-          stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        } else {
-          throw constraintErr;
-        }
-      }
-
-      setMicrophoneStream(stream);
-
-      let recorder;
-      try {
-        if (MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) {
-          recorder = new MediaRecorder(stream, {
-            mimeType: "audio/webm;codecs=opus",
-          });
-        } else {
-          recorder = new MediaRecorder(stream);
-        }
-      } catch {
-        recorder = new MediaRecorder(stream);
-      }
-
-      mediaRecorderRef.current = recorder;
-      audioChunksRef.current = [];
-
-      recorder.ondataavailable = (event) => {
-        if (event.data && event.data.size > 0) {
-          audioChunksRef.current.push(event.data);
-        }
-      };
-
-      recorder.onerror = (event) => {
-        console.error("MediaRecorder error:", event);
-        setError("An error occurred while recording your voice.");
-        setIsRecording(false);
-        clearInterval(timerRef.current);
-      };
-
-      recorder.onstop = () => {
-        const elapsed = recordingStartTimeRef.current
-          ? (Date.now() - recordingStartTimeRef.current) / 1000
-          : recordingTime;
-
-        if (elapsed < MIN_RECORDING_TIME) {
-          setError(
-            "The recording is too short. Please record for at least 1.5 seconds."
-          );
-          stream.getTracks().forEach((track) => track.stop());
-          setMicrophoneStream(null);
-          setRecordingTime(0);
-          recordingStartTimeRef.current = null;
-          return;
-        }
-
-        const mimeType = recorder.mimeType || "audio/webm";
-        const blob = new Blob(audioChunksRef.current, { type: mimeType });
-        const url = URL.createObjectURL(blob);
-
-        setAudioUrl(url);
-        setAudioFile(
-          new File([blob], "neurovoice-recording.webm", { type: mimeType })
-        );
-
-        stream.getTracks().forEach((track) => track.stop());
-        setMicrophoneStream(null);
-        recordingStartTimeRef.current = null;
-      };
-
-      recorder.start();
-      setRecordingTime(0);
-      setIsRecording(true);
-    } catch (err) {
-      console.error("Microphone access error:", err);
-      setIsRecording(false);
-      setMicrophoneStream(null);
-
-      let userMsg =
-        "Microphone access was denied or is unavailable. Please allow microphone permission and try again.";
-      if (
-        err?.name === "NotAllowedError" ||
-        err?.name === "PermissionDeniedError"
-      ) {
-        userMsg =
-          "Microphone permission was denied. Please allow microphone access in your browser settings to record your voice.";
-      } else if (
-        err?.name === "NotFoundError" ||
-        err?.name === "DevicesNotFoundError"
-      ) {
-        userMsg =
-          "No microphone detected on your device. Please connect a microphone or use file upload.";
-      } else if (
-        err?.name === "NotReadableError" ||
-        err?.name === "TrackStartError"
-      ) {
-        userMsg =
-          "Your microphone is in use by another application. Please close other audio apps and try again.";
-      }
-
-      setError(userMsg);
-    }
-  };
-
-  /* -----------------------------
-     Stop recording
-  ------------------------------ */
-  const stopRecording = () => {
-    clearInterval(timerRef.current);
-    setIsRecording(false);
-
-    if (
-      mediaRecorderRef.current &&
-      mediaRecorderRef.current.state !== "inactive"
-    ) {
-      mediaRecorderRef.current.stop();
-    }
-  };
-
-  /* -----------------------------
-     Handle uploaded file
-  ------------------------------ */
   const handleFile = (file) => {
     if (!file) return;
-    setError("");
-
-    const allowedExtensions = [
-      ".wav",
-      ".mp3",
-      ".mpeg",
-      ".m4a",
-      ".mp4",
-      ".webm",
-      ".ogg",
-    ];
-    const fileName = file.name.toLowerCase();
-    const hasAllowedExtension = allowedExtensions.some((ext) =>
-      fileName.endsWith(ext)
-    );
-    const isAudio = file.type.startsWith("audio/") || hasAllowedExtension;
-
-    if (!isAudio) {
-      setError("Please select a valid audio file.");
+    if (file.size > MAX_FILE_BYTES) {
+      setError("The file is larger than 15 MB.");
       return;
     }
-
-    const MAX_FILE_SIZE = 25 * 1024 * 1024;
-    if (file.size > MAX_FILE_SIZE) {
-      setError("The selected file is larger than the 25 MB limit.");
-      return;
-    }
-
-    if (audioUrl) {
-      URL.revokeObjectURL(audioUrl);
-    }
-
-    setAudioFile(file);
-    setAudioUrl(URL.createObjectURL(file));
-    setMode("upload");
+    // Whether it really is audio is checked when it is decoded.
+    chooseAudio(file);
   };
 
   const handleFileInput = (event) => {
-    const file = event.target.files?.[0];
-    handleFile(file);
+    handleFile(event.target.files?.[0]);
     event.target.value = "";
   };
 
   const handleDrop = (event) => {
     event.preventDefault();
     setDragActive(false);
-    const file = event.dataTransfer.files?.[0];
-    handleFile(file);
+    handleFile(event.dataTransfer.files?.[0]);
   };
 
-  /* -----------------------------
-     Reset
-  ------------------------------ */
-  const resetRecording = () => {
-    clearInterval(timerRef.current);
-
-    if (
-      mediaRecorderRef.current &&
-      mediaRecorderRef.current.state !== "inactive"
-    ) {
-      mediaRecorderRef.current.stop();
-    }
-
-    if (microphoneStream) {
-      microphoneStream.getTracks().forEach((track) => track.stop());
-    }
-
-    if (audioUrl) {
-      URL.revokeObjectURL(audioUrl);
-    }
-
-    setAudioUrl(null);
-    setAudioFile(null);
-    setMicrophoneStream(null);
-    setRecordingTime(0);
-    setIsRecording(false);
-    setIsAnalyzing(false);
+  const reset = () => {
+    setAudio(null);
     setError("");
-
-    recordingStartTimeRef.current = null;
-    audioChunksRef.current = [];
-
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
   };
 
-  /* -----------------------------
-     Analyze voice
-  ------------------------------ */
   const handleAnalyze = async () => {
-    if (!audioFile) {
-      setError("Please record or upload a voice sample first.");
-      return;
-    }
-
     setError("");
-    setAnalysisStage(0);
+    setIsSlow(false);
     setIsAnalyzing(true);
 
     try {
-      let wavFile = audioFile;
-
-      if (!audioFile.name.toLowerCase().endsWith(".wav")) {
-        const wavBlob = await convertBlobToWav(audioFile);
-        wavFile = new File([wavBlob], "neurovoice-recording.wav", {
-          type: "audio/wav",
-        });
-      }
-
+      const wavFile = await convertToWav(audio.file);
       const result = await predictVoice(wavFile);
-
-      navigate("/results", {
-        state: {
-          result,
-          audioFile: wavFile,
-        },
-      });
-    } catch (err) {
-      console.error("Voice analysis failed:", err);
-      setError(
-        err?.message || "Unable to analyze the voice sample. Please try again."
-      );
-    } finally {
+      navigate("/results", { state: { result, audioFile: wavFile } });
+    } catch (analysisError) {
+      setError(analysisError.message);
       setIsAnalyzing(false);
     }
   };
@@ -427,7 +134,7 @@ export default function Detection() {
           </div>
 
           <p className="font-mono-tabular mt-4 text-xs font-semibold tracking-[0.2em] text-cyan-700 uppercase dark:text-cyan-400">
-            Acoustic Studio
+            Voice studio
           </p>
 
           <h1 className="mt-2.5 text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-5xl">
@@ -436,7 +143,7 @@ export default function Detection() {
 
           <p className="mx-auto mt-3.5 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-400 sm:text-base sm:leading-7">
             Record a sustained &ldquo;/a/&rdquo; vowel sound or upload an existing audio
-            sample for feature extraction.
+            sample. A clear, steady sound works best.
           </p>
         </div>
 
@@ -485,7 +192,7 @@ export default function Detection() {
           {/* =================================================
               RECORD MODE
           ================================================== */}
-          {mode === "record" && !audioUrl && (
+          {mode === "record" && !audio && (
             <div className="nv-page-enter mt-8">
               <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-5 dark:border-white/[0.08] dark:bg-[#050c18] sm:p-10">
                 <div className="text-center">
@@ -507,7 +214,7 @@ export default function Detection() {
                 {/* Live oscilloscope waveform */}
                 <div className="mt-7">
                   <AudioWaveform
-                    stream={microphoneStream}
+                    stream={recorder.stream}
                     active={isRecording}
                     height={188}
                   />
@@ -571,7 +278,7 @@ export default function Detection() {
                       />
                       <button
                         type="button"
-                        onClick={stopRecording}
+                        onClick={recorder.stop}
                         className="group relative z-10 flex h-20 w-20 items-center justify-center rounded-full border-4 border-cyan-500/25 bg-cyan-600 text-white shadow-lg transition hover:scale-105 hover:bg-cyan-500 dark:border-cyan-400/25 dark:bg-cyan-400 dark:text-slate-950 dark:hover:bg-cyan-300"
                         aria-label="Stop recording"
                       >
@@ -593,7 +300,7 @@ export default function Detection() {
           {/* =================================================
               UPLOAD MODE
           ================================================== */}
-          {mode === "upload" && !audioUrl && (
+          {mode === "upload" && !audio && (
             <div className="nv-page-enter mt-8">
               <input
                 ref={fileInputRef}
@@ -631,7 +338,7 @@ export default function Detection() {
                 </p>
 
                 <span className="font-mono-tabular mt-5 rounded-full border border-slate-200 bg-white px-4 py-1.5 text-[11px] font-medium text-slate-600 shadow-2xs dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
-                  WAV · MP3 · M4A · WEBM · OGG · Max 25 MB
+                  WAV · MP3 · M4A · WEBM · OGG · Max 15 MB, 30 s
                 </span>
               </button>
             </div>
@@ -640,7 +347,7 @@ export default function Detection() {
           {/* =================================================
               AUDIO PREVIEW & ANALYSIS
           ================================================== */}
-          {audioUrl && audioFile && (
+          {audio && (
             <div className="nv-page-enter mt-8">
               <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-5 dark:border-white/[0.08] dark:bg-[#050c18] sm:p-7">
                 <div className="flex items-center justify-between gap-3">
@@ -653,7 +360,7 @@ export default function Detection() {
                         Voice sample ready
                       </p>
                       <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                        {audioFile.name}
+                        {audio.file.name}
                       </p>
                     </div>
                   </div>
@@ -665,7 +372,7 @@ export default function Detection() {
 
                 {/* Audio playback */}
                 <div className="mt-5 rounded-xl border border-slate-200/80 bg-white p-3.5 dark:border-white/[0.06] dark:bg-white/[0.03]">
-                  <audio controls src={audioUrl} className="w-full" />
+                  <audio controls src={audio.url} className="w-full" />
                 </div>
 
                 {/* File metadata */}
@@ -675,7 +382,7 @@ export default function Detection() {
                       Filename
                     </p>
                     <p className="mt-1 truncate text-xs font-semibold text-slate-800 dark:text-slate-200 sm:text-sm">
-                      {audioFile.name}
+                      {audio.file.name}
                     </p>
                   </div>
 
@@ -684,13 +391,13 @@ export default function Detection() {
                       Size
                     </p>
                     <p className="font-mono-tabular mt-1 text-xs font-semibold text-slate-800 dark:text-slate-200 sm:text-sm">
-                      {(audioFile.size / 1024).toFixed(1)} KB
+                      {(audio.file.size / 1024).toFixed(1)} KB
                     </p>
                   </div>
 
                   <div className="rounded-xl border border-slate-200/80 bg-white p-3.5 dark:border-white/[0.06] dark:bg-white/[0.02]">
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Target Format
+                      Sent as
                     </p>
                     <p className="font-mono-tabular mt-1 text-xs font-semibold text-cyan-700 dark:text-cyan-400 sm:text-sm">
                       16-bit WAV
@@ -717,7 +424,7 @@ export default function Detection() {
                 <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                   <button
                     type="button"
-                    onClick={resetRecording}
+                    onClick={reset}
                     disabled={isAnalyzing}
                     className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.08]"
                   >
@@ -734,7 +441,7 @@ export default function Detection() {
                     {isAnalyzing ? (
                       <>
                         <LoaderCircle className="h-4 w-4 animate-spin" />
-                        Running Pipeline...
+                        Analyzing...
                       </>
                     ) : (
                       <>
@@ -745,49 +452,18 @@ export default function Detection() {
                   </button>
                 </div>
 
-                {/* Live multi-stage analysis progress */}
-                {isAnalyzing && (
-                  <div className="nv-page-enter mt-5 rounded-xl border border-cyan-600/20 bg-white p-4 dark:border-cyan-400/15 dark:bg-white/[0.03]">
-                    <div className="space-y-2.5">
-                      {ANALYSIS_STAGES.map((stageLabel, index) => {
-                        const completed = index < analysisStage;
-                        const active = index === analysisStage;
-                        return (
-                          <div
-                            key={stageLabel}
-                            className={`flex items-center gap-2.5 text-xs transition-opacity duration-300 ${completed || active
-                              ? "opacity-100"
-                              : "opacity-40"
-                              }`}
-                          >
-                            {completed ? (
-                              <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-600 dark:text-cyan-400" />
-                            ) : active ? (
-                              <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-cyan-600 dark:text-cyan-400" />
-                            ) : (
-                              <span className="h-4 w-4 shrink-0 rounded-full border border-slate-300 dark:border-white/20" />
-                            )}
-                            <span
-                              className={
-                                active
-                                  ? "font-medium text-slate-900 dark:text-white"
-                                  : "text-slate-600 dark:text-slate-400"
-                              }
-                            >
-                              {stageLabel}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
+                <p role="status" className="mt-4 text-center text-xs text-slate-500 dark:text-slate-400">
+                  {isAnalyzing &&
+                    (isSlow
+                      ? "Waking up the free server. The first analysis can take over a minute."
+                      : "Measuring your recording...")}
+                </p>
               </div>
             </div>
           )}
 
           {/* Instructions footer */}
-          {!audioUrl && !error && (
+          {!audio && !error && (
             <div className="mt-6 flex items-start gap-3 rounded-xl border border-slate-200/70 bg-slate-50/60 p-4 dark:border-white/[0.06] dark:bg-white/[0.02]">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-cyan-700 dark:text-cyan-400" />
               <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
@@ -799,7 +475,7 @@ export default function Detection() {
           )}
 
           {/* Error before file */}
-          {!audioUrl && error && (
+          {!audio && error && (
             <div className="mt-6 flex items-start gap-3 rounded-xl border border-rose-500/25 bg-rose-500/10 p-4">
               <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
               <div>
@@ -816,8 +492,8 @@ export default function Detection() {
 
         {/* Disclaimer */}
         <p className="mx-auto mt-7 max-w-2xl text-center text-xs leading-6 text-slate-400 dark:text-slate-500">
-          Academic research prototype — outputs are experimental and do not constitute
-          a medical diagnosis.
+          Student research prototype, not a medical test. Your recording is sent to the server
+          for analysis and is not stored.
         </p>
       </div>
     </main>

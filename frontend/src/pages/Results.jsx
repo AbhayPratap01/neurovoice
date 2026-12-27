@@ -165,7 +165,7 @@ export default function Results() {
   const percentage = (probability * 100).toFixed(1);
   const healthyPercentage = (healthyProbability * 100).toFixed(1);
   const label = result.prediction_label || "Unknown";
-  const isParkinsons = label.toLowerCase().includes("parkinson");
+  const isParkinsons = result.predicted_class === 1;
   const isBorderline = probability >= 0.40 && probability <= 0.60;
   const processingTime = result.processing_time_ms;
   const featureCountUsed = result.feature_count_used ?? 100;
@@ -186,7 +186,7 @@ export default function Results() {
             className="group inline-flex items-center gap-2 text-xs font-medium text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
           >
             <ArrowLeft className="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" />
-            Back to Voice Studio
+            Back to voice studio
           </Link>
 
           <span className="font-mono-tabular inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-medium text-slate-600 shadow-2xs dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">
@@ -202,12 +202,11 @@ export default function Results() {
           </div>
 
           <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-5xl">
-            Voice Pattern Results
+            Your recording&apos;s score
           </h1>
 
           <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-400">
-            Statistical acoustic classification generated from your submitted sustained
-            vowel sample.
+            How the model compares your recording with the ones it was trained on.
           </p>
         </div>
 
@@ -222,17 +221,18 @@ export default function Results() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <h3 className="text-base font-bold text-amber-900 dark:text-amber-200 sm:text-lg">
-                      Borderline result — interpretation uncertain
+                      Borderline: the model is unsure
                     </h3>
                     <span className="font-mono-tabular rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-400/20 dark:text-amber-200">
                       Score: {percentage}%
                     </span>
                   </div>
                   <p className="mt-2 text-sm leading-6 text-amber-900/80 dark:text-slate-300">
-                    The model&apos;s estimated probability for the Parkinson&apos;s pattern class ({percentage}%) falls within the neutral borderline zone (40.0% – 60.0%) surrounding the 50.0% decision threshold. In this range, acoustic features overlap between natural voice variations and mild dysarthric acoustic patterns, making algorithmic classification uncertain.
+                    The score is close to the 50% threshold, so the model cannot separate this
+                    recording from either group.
                   </p>
                   <p className="mt-2 text-xs leading-5 text-amber-800/75 dark:text-slate-400">
-                    Notice: Repeating a recording is available below, though it does not guarantee a more accurate result. Factors such as microphone distance, natural pitch fluctuation, room acoustics, or vocal fatigue can affect measurements.
+                    The microphone, the room and normal changes in your voice can all move the score.
                   </p>
                   <div className="mt-4">
                     <Link
@@ -240,7 +240,7 @@ export default function Results() {
                       className="inline-flex items-center gap-2 rounded-xl border border-amber-600/25 bg-white/80 px-4 py-2 text-xs font-semibold text-amber-900 transition hover:bg-white dark:border-amber-400/25 dark:bg-amber-400/15 dark:text-amber-200 dark:hover:bg-amber-400/25"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      Optionally Re-record Sample
+                      Record again
                     </Link>
                   </div>
                 </div>
@@ -257,7 +257,7 @@ export default function Results() {
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
                   <p className="font-mono-tabular text-[11px] font-semibold tracking-wider text-slate-400 uppercase dark:text-slate-500">
-                    Predicted Acoustic Category
+                    Model result
                   </p>
                   <h2 className="mt-1.5 break-words text-xl font-bold text-slate-900 dark:text-white sm:text-2xl">
                     {label}
@@ -284,11 +284,11 @@ export default function Results() {
                 />
 
                 <p className="mt-5 text-center text-xs font-medium text-slate-700 dark:text-slate-300">
-                  Model&apos;s Estimated Probability for Parkinson&apos;s Class
+                  Model score for the Parkinson&apos;s group
                 </p>
                 <p className="mx-auto mt-1.5 max-w-md text-center text-xs leading-5 text-slate-500 dark:text-slate-400">
-                  Algorithmic score generated from acoustic research features — not a
-                  clinically validated risk score or medical diagnosis.
+                  This is not your chance of having Parkinson&apos;s. It only shows which training
+                  recordings sound more similar to the model.
                 </p>
               </div>
 
@@ -296,10 +296,10 @@ export default function Results() {
               <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4 dark:border-white/[0.06] dark:bg-white/[0.02]">
                 <div className="flex items-center justify-between text-xs font-medium">
                   <span className="text-slate-600 dark:text-slate-300">
-                    Healthy Pattern: <strong className="font-mono-tabular">{healthyPercentage}%</strong>
+                    Healthy group: <strong className="font-mono-tabular">{healthyPercentage}%</strong>
                   </span>
                   <span className="text-slate-600 dark:text-slate-300">
-                    PD Pattern: <strong className="font-mono-tabular">{percentage}%</strong>
+                    Parkinson&apos;s group: <strong className="font-mono-tabular">{percentage}%</strong>
                   </span>
                 </div>
 
@@ -322,7 +322,7 @@ export default function Results() {
             <div className="nv-card flex h-full flex-col justify-between rounded-3xl p-6 sm:p-8">
               <div>
                 <p className="font-mono-tabular text-[11px] font-semibold tracking-wider text-slate-400 uppercase dark:text-slate-500">
-                  Telemetry &amp; Metadata
+                  Details
                 </p>
                 <h2 className="mt-1.5 text-xl font-bold text-slate-900 dark:text-white sm:text-2xl">
                   Analysis Breakdown
@@ -331,7 +331,7 @@ export default function Results() {
                 <div className="mt-6 grid gap-3 sm:grid-cols-2">
                   <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/[0.06] dark:bg-white/[0.02]">
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      PD-Class Probability
+                      Parkinson&apos;s group score
                     </p>
                     <p className="font-mono-tabular mt-1.5 text-sm font-semibold text-cyan-700 dark:text-cyan-400">
                       {percentage}% ({probability.toFixed(4)})
@@ -341,7 +341,7 @@ export default function Results() {
                   <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/[0.06] dark:bg-white/[0.02]">
                     <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                       <Clock3 className="h-3.5 w-3.5" />
-                      Inference Latency
+                      Analysis time
                     </div>
                     <p className="font-mono-tabular mt-1.5 text-sm font-semibold text-slate-900 dark:text-white">
                       {processingTime ?? "—"} ms
@@ -351,7 +351,7 @@ export default function Results() {
                   <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/[0.06] dark:bg-white/[0.02]">
                     <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                       <Cpu className="h-3.5 w-3.5" />
-                      Features Evaluated
+                      Features
                     </div>
                     <p className="font-mono-tabular mt-1.5 text-sm font-semibold text-slate-900 dark:text-white">
                       {featureCountUsed} extracted → 20 selected
@@ -360,10 +360,10 @@ export default function Results() {
 
                   <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/[0.06] dark:bg-white/[0.02]">
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Decision Boundary
+                      Threshold
                     </p>
                     <p className="font-mono-tabular mt-1.5 text-sm font-semibold text-slate-900 dark:text-white">
-                      {thresholdApplied.toFixed(2)} calibrated
+                      {thresholdApplied.toFixed(2)}
                     </p>
                   </div>
                 </div>
@@ -371,7 +371,7 @@ export default function Results() {
                 <div className="mt-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/[0.06] dark:bg-white/[0.02]">
                   <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                     <FileAudio className="h-3.5 w-3.5" />
-                    Evaluated Audio File
+                    Recording
                   </div>
                   <p className="mt-1.5 truncate text-sm font-semibold text-slate-900 dark:text-white">
                     {result.filename || "Voice recording"}
@@ -383,7 +383,7 @@ export default function Results() {
               {playbackUrl && (
                 <div className="mt-5 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4 dark:border-white/[0.06] dark:bg-[#050c18]">
                   <p className="mb-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                    Submitted Sample Playback
+                    Listen again
                   </p>
                   <audio controls src={playbackUrl} className="w-full" />
                 </div>
@@ -392,7 +392,7 @@ export default function Results() {
           </Reveal>
         </div>
 
-        {/* Underlying Model Architecture */}
+        {/* How the score is made */}
         <Reveal delay={180}>
           <div className="nv-card mt-6 rounded-3xl p-6 sm:p-8">
             <div className="flex items-start gap-4">
@@ -401,13 +401,16 @@ export default function Results() {
               </div>
               <div>
                 <p className="font-mono-tabular text-[11px] font-semibold tracking-[0.18em] text-cyan-700 uppercase dark:text-cyan-400">
-                  Underlying Model Architecture
+                  How the score is made
                 </p>
                 <h2 className="mt-1.5 text-lg font-bold text-slate-900 dark:text-white sm:text-xl">
-                  Exp C2 - Random Forest (ANOVA-F, d=4, k=20)
+                  A Random Forest of 200 small decision trees
                 </h2>
                 <p className="mt-2.5 max-w-4xl text-sm leading-7 text-slate-600 dark:text-slate-400">
-                  The classification is generated from 20 acoustic features selected via ANOVA-F from a 100-feature space (including static, delta, and delta-delta MFCCs, spectral descriptors, and F0 pitch dynamics). An ensemble of 200 regularized decision trees (depth 4) with balanced class weighting provides calibrated probability estimates. The decision boundary is fixed at 0.50 based on training cross-validation.
+                  The server measures 100 features of the sound and uses the 20 that best separated the
+                  training recordings. Most describe how much the sound changes from moment to moment.
+                  The model learned from 64 recordings, which is very few, so it can easily be wrong
+                  about a new voice, microphone or room.
                 </p>
               </div>
             </div>
@@ -418,10 +421,12 @@ export default function Results() {
         <Reveal delay={220}>
           <div className="mt-6 rounded-2xl border border-slate-200/80 bg-white/70 p-6 text-center dark:border-white/[0.08] dark:bg-white/[0.02]">
             <p className="font-mono-tabular text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
-              Educational &amp; Research Prototype Disclaimer
+              Not a medical test
             </p>
             <p className="mx-auto mt-2 max-w-4xl text-xs leading-6 text-slate-500 dark:text-slate-400">
-              NeuroVoice is an educational and research prototype demonstration exploring acoustic speech patterns. It is NOT a medical device, diagnostic system, or clinical screening instrument. It does not provide medical diagnoses or personal health risk assessments. Clinical diagnosis of Parkinson&apos;s disease requires comprehensive, in-person neurological examination by licensed healthcare professionals.
+              A low score does not mean you are healthy, and a high score does not mean you are ill.
+              Only a doctor can diagnose Parkinson&apos;s disease. If you are worried about symptoms,
+              please see one, whatever this page says.
             </p>
           </div>
         </Reveal>

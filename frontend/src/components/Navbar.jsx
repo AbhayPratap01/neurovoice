@@ -61,7 +61,7 @@ export default function Navbar() {
               NeuroVoice
             </div>
             <div className="hidden font-mono-tabular text-[10px] font-medium tracking-[0.18em] text-slate-400 dark:text-slate-500 sm:block">
-              VOICE BIOMARKER LAB
+              VOICE RESEARCH PROTOTYPE
             </div>
           </div>
         </Link>
@@ -108,7 +108,7 @@ export default function Navbar() {
           </button>
 
           <a
-            href="https://github.com/AbhayPratap01"
+            href="https://github.com/AbhayPratap01/neurovoice"
             target="_blank"
             rel="noreferrer"
             className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/80 bg-white/80 text-slate-600 transition-all duration-200 hover:border-slate-300 hover:text-slate-900 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400 dark:hover:border-white/20 dark:hover:text-white"

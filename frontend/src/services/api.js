@@ -1,77 +1,26 @@
-const API_BASE_URL =
+const API_URL =
   import.meta.env.VITE_API_URL ||
-  (import.meta.env.DEV
-    ? "http://127.0.0.1:8000"
-    : "https://neurovoice-f5sc.onrender.com");
+  (import.meta.env.DEV ? "http://127.0.0.1:8000" : "https://neurovoice-f5sc.onrender.com");
 
-export async function checkBackendHealth() {
-  const response = await fetch(
-    `${API_BASE_URL}/health`
-  );
+/** Sends a WAV file for analysis. Throws an Error whose message can be shown to the user. */
+export async function predictVoice(wavFile) {
+  const body = new FormData();
+  body.append("file", wavFile, wavFile.name);
 
-  if (!response.ok) {
-    throw new Error(
-      `Backend health check failed (${response.status})`
-    );
-  }
-
-  return response.json();
-}
-
-export async function predictVoice(audioFile) {
-  if (!audioFile) {
-    throw new Error(
-      "No audio file provided."
-    );
-  }
-
-  if (
-    !audioFile.name
-      .toLowerCase()
-      .endsWith(".wav")
-  ) {
-    throw new Error(
-      "The prediction API requires a WAV file."
-    );
-  }
-
-  const formData = new FormData();
-
-  formData.append(
-    "file",
-    audioFile,
-    audioFile.name
-  );
-
-  const response = await fetch(
-    `${API_BASE_URL}/predict`,
-    {
-      method: "POST",
-      body: formData,
-    }
-  );
-
-  let data;
-
+  let response;
   try {
-    data = await response.json();
+    response = await fetch(`${API_URL}/predict`, {
+      method: "POST",
+      body,
+      signal: AbortSignal.timeout(120_000), // The free server can need over a minute to wake up.
+    });
   } catch {
-    throw new Error(
-      `Backend returned an invalid response (${response.status}).`
-    );
+    throw new Error("The NeuroVoice server could not be reached. Try again in a moment.");
   }
 
-  if (!response.ok) {
-    const backendError =
-      data?.detail?.error ||
-      data?.detail ||
-      data?.error ||
-      "Voice analysis failed.";
-
-    throw new Error(
-      backendError
-    );
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) {
+    throw new Error(data?.detail?.error ?? "The recording could not be analysed. Try again.");
   }
-
   return data;
 }

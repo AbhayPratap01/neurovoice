@@ -45,8 +45,8 @@ const PIPELINE_STEPS = [
   },
   {
     number: "05",
-    title: "Calibrate",
-    text: "Output class probability against the frozen 0.50 threshold.",
+    title: "Compare",
+    text: "Compare the model's score with a fixed threshold of 0.50.",
     icon: Gauge,
   },
 ];
@@ -63,9 +63,9 @@ const ACOUSTIC_BIOMARKERS = [
 ];
 
 const MODEL_SPECS = [
-  { label: "Extracted Space", value: "100 features" },
-  { label: "Selected Subset", value: "20 ANOVA-F" },
-  { label: "Classifier", value: "Random Forest (d=4)" },
+  { label: "Measured", value: "100 features" },
+  { label: "Used by the model", value: "20 features" },
+  { label: "Tree size", value: "Depth 4" },
   { label: "Target Audio", value: "8,000 Hz Mono" },
 ];
 
@@ -107,7 +107,7 @@ export default function Home() {
             >
               <Sparkles className="h-3.5 w-3.5 text-cyan-700 dark:text-cyan-400" />
               <span className="font-mono-tabular text-[11px] font-semibold tracking-wider text-cyan-800 uppercase dark:text-cyan-300">
-                Acoustic Biomarker Prototype
+                Student research prototype
               </span>
             </div>
 
@@ -116,7 +116,7 @@ export default function Home() {
               className="nv-fade-up max-w-2xl text-4xl font-extrabold leading-[1.06] tracking-[-0.03em] text-slate-900 dark:text-white sm:text-5xl lg:text-[3.75rem]"
               style={{ animationDelay: "110ms" }}
             >
-              Detecting Parkinson&apos;s
+              Exploring Parkinson&apos;s
               <span className="mt-1.5 block bg-gradient-to-r from-cyan-600 to-teal-600 bg-clip-text text-transparent dark:from-cyan-300 dark:to-teal-400">
                 through voice patterns.
               </span>
@@ -127,9 +127,9 @@ export default function Home() {
               className="nv-fade-up mt-6 max-w-xl text-base leading-7 text-slate-600 dark:text-slate-400 sm:text-lg sm:leading-8"
               style={{ animationDelay: "180ms" }}
             >
-              NeuroVoice extracts subtle temporal, spectral, and pitch dynamics from
-              sustained vowel recordings to estimate Parkinson&apos;s-related acoustic
-              patterns in seconds.
+              NeuroVoice measures 100 features of a short &ldquo;ah&rdquo; sound and shows whether a
+              machine learning model finds it closer to recordings from people with or without
+              Parkinson&apos;s. It is not a medical test.
             </p>
 
             {/* Primary & Secondary CTAs */}
@@ -160,11 +160,11 @@ export default function Home() {
             >
               <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400 sm:text-sm">
                 <ShieldCheck className="h-4 w-4 text-cyan-600 dark:text-cyan-400" />
-                Non-invasive screening research
+                Not a medical device
               </div>
               <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400 sm:text-sm">
                 <Brain className="h-4 w-4 text-cyan-600 dark:text-cyan-400" />
-                100-feature acoustic space
+                100 acoustic features
               </div>
               <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400 sm:text-sm">
                 <AudioWaveform className="h-4 w-4 text-cyan-600 dark:text-cyan-400" />
@@ -189,10 +189,10 @@ export default function Home() {
                   </div>
                   <div>
                     <p className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-                      Acoustic Signal Telemetry
+                      Example signal
                     </p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Interactive sustained vowel preview
+                      Animated illustration, not a real recording
                     </p>
                   </div>
                 </div>
@@ -206,12 +206,12 @@ export default function Home() {
                   {previewPlaying ? (
                     <>
                       <Pause className="h-3 w-3" />
-                      <span>Live</span>
+                      <span>Pause</span>
                     </>
                   ) : (
                     <>
                       <Play className="h-3 w-3" />
-                      <span>Paused</span>
+                      <span>Play</span>
                     </>
                   )}
                 </button>
@@ -245,7 +245,7 @@ export default function Home() {
                     Pipeline
                   </p>
                   <p className="font-mono-tabular mt-1 text-xs font-semibold text-slate-900 dark:text-white sm:text-sm">
-                    Exp C2 RF
+                    Random Forest
                   </p>
                 </div>
               </div>
@@ -268,11 +268,11 @@ export default function Home() {
                 Signal Pipeline
               </p>
               <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
-                From raw voice signal to calibrated probability
+                From a voice recording to a model score
               </h2>
               <p className="mt-4 text-base leading-7 text-slate-600 dark:text-slate-400">
-                Every recording flows through a deterministic audio preprocessing,
-                feature extraction, and ensemble scoring pipeline.
+                Every recording goes through the same five steps, so the same file always gives
+                the same score.
               </p>
             </div>
           </Reveal>
@@ -330,19 +330,19 @@ export default function Home() {
                   <div className="inline-flex items-center gap-2 rounded-full border border-cyan-600/20 bg-cyan-500/10 px-3 py-1 dark:border-cyan-400/20 dark:bg-cyan-400/10">
                     <Activity className="h-3.5 w-3.5 text-cyan-700 dark:text-cyan-400" />
                     <span className="font-mono-tabular text-[11px] font-semibold tracking-wider text-cyan-800 uppercase dark:text-cyan-300">
-                      Research Foundation
+                      The idea
                     </span>
                   </div>
 
                   <h2 className="mt-5 text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
-                    Vocal biomarkers capture subtle motor &amp; phonatory shifts.
+                    Why a simple &ldquo;ah&rdquo; sound?
                   </h2>
 
                   <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-600 dark:text-slate-400 sm:text-base">
-                    Sustained vowel phonation (&ldquo;/a/&rdquo;) offers a controlled acoustic
-                    window into vocal fold stability, harmonic clarity, and articulatory
-                    dynamics. NeuroVoice evaluates 100 time-frequency descriptors and
-                    selects the 20 most discriminative features via ANOVA-F scoring.
+                    Parkinson&apos;s can affect how steadily someone holds a sound. A sustained vowel
+                    is easy to record and to compare between people. The model uses the 20 most
+                    useful of 100 measured features. It learned from only 64 recordings, so its
+                    score is an experiment, not evidence about anyone&apos;s health.
                   </p>
 
                   <div className="mt-7 flex flex-wrap gap-2">
@@ -364,7 +364,7 @@ export default function Home() {
                       Deployed Model Architecture
                     </p>
                     <p className="mt-1.5 font-display text-base font-semibold text-slate-900 dark:text-white">
-                      Exp C2 · Random Forest Ensemble
+                      Random Forest, 200 trees
                     </p>
 
                     <div className="mt-5 grid grid-cols-2 gap-3">
@@ -412,14 +412,13 @@ export default function Home() {
             </div>
 
             <h2 className="mt-4 text-xl font-bold text-slate-900 dark:text-white">
-              Academic Research Prototype
+              Not a medical test
             </h2>
 
             <p className="mx-auto mt-3 max-w-2xl text-sm leading-7 text-slate-500 dark:text-slate-400">
-              NeuroVoice is developed as an educational and machine-learning research
-              demonstration. Its probability outputs are experimental and are not
-              intended to provide medical diagnosis or replace evaluation by a
-              qualified healthcare professional.
+              NeuroVoice is a student project. Its score cannot show whether someone has or does not
+              have Parkinson&apos;s, and no result, high or low, should change a health decision.
+              If you are worried about symptoms, please see a doctor.
             </p>
           </Reveal>
         </div>

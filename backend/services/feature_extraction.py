@@ -1,25 +1,17 @@
-"""
-Acoustic Feature Extraction Service.
+"""Measures 100 acoustic features of a voice recording.
 
-Implements the EXACT feature extraction engine used during model training
-for Experiment C1 in the Parkinson's voice classification research notebook.
+- MFCCs (13): the shape of the sound spectrum, plus how it changes (delta, delta-delta)
+- Spectral descriptors: brightness, spread, noisiness and energy
+- Spectral contrast: peaks against valleys in 5 frequency bands
+- Pitch (F0) and the share of the recording that is voiced
 
-Extracts 100 acoustic features:
-- Static MFCCs (13 coefficients, mean & std = 26 features)
-- Delta MFCCs (13 coefficients, mean & std = 26 features)
-- Delta-Delta MFCCs (13 coefficients, mean & std = 26 features)
-- Spectral Descriptors (Centroid, Bandwidth, Rolloff, ZCR, RMS, Flatness - mean & std = 12 features)
-- Spectral Contrast (5 bands, mean = 5 features)
-- Fundamental Frequency F0 & Voicing (f0_mean, f0_std, f0_min, f0_max, voiced_fraction = 5 features)
-
-Features are formatted in the EXACT alphabetically sorted order expected by
-best_exp_c_pipeline.joblib.
+The calculations must match training exactly. Do not tune them without retraining.
 """
 
-from typing import Dict, List, Optional
+from typing import Dict, List
 import numpy as np
 import librosa
-from scipy.signal import find_peaks
+from scipy.signal import correlate, find_peaks
 
 
 N_FFT: int = 512
@@ -29,18 +21,7 @@ N_MFCC: int = 13
 
 
 def extract_all_acoustic_features(y: np.ndarray, sr: int = TARGET_SR, n_mfcc: int = N_MFCC) -> Dict[str, float]:
-    """
-    Extracts raw acoustic feature dictionary from preprocessed voiced audio.
-    Matches extract_all_acoustic_features() from notebook Cell 14.
-
-    Args:
-        y: Preprocessed 1D audio array (float32).
-        sr: Audio sample rate (default 8000 Hz).
-        n_mfcc: Number of MFCC coefficients (default 13).
-
-    Returns:
-        Dict[str, float]: Dictionary mapping feature names to numerical values.
-    """
+    """Returns every feature by name for a preprocessed voice signal."""
     feats: Dict[str, float] = {}
 
     # ------------------------------------------------------------
@@ -100,7 +81,8 @@ def extract_all_acoustic_features(y: np.ndarray, sr: int = TARGET_SR, n_mfcc: in
     # ------------------------------------------------------------
     # 3. Pitch (F0) & Voicing Statistics
     # ------------------------------------------------------------
-    corr = np.correlate(y, y, mode='full')[len(y)-1:]
+    # The FFT method gives the same peak as np.correlate, in a fraction of the time.
+    corr = correlate(y, y, mode='full', method='fft')[len(y)-1:]
     min_lag = int(sr / 400)
     max_lag = int(sr / 70)
     peak_lag = min_lag + int(np.argmax(corr[min_lag:max_lag])) if len(corr) > max_lag else 0
@@ -137,33 +119,13 @@ def extract_features_vector(
     feature_columns: List[str],
     sr: int = TARGET_SR
 ) -> np.ndarray:
-    """
-    Extracts complete acoustic feature vector aligned with expected training columns.
+    """Returns the features as one row, in the column order the model expects."""
+    features = extract_all_acoustic_features(y, sr=sr)
 
-    Args:
-        y: Preprocessed voiced audio array.
-        feature_columns: Ordered list of feature names (100 columns for Exp C1).
-        sr: Audio sample rate.
+    # A missing name is a bug. Filling it with zero would quietly corrupt the result.
+    missing = [name for name in feature_columns if name not in features]
+    if missing:
+        raise ValueError(f"Features not computed: {missing}")
 
-    Returns:
-        np.ndarray: 2D array of shape (1, 100), float64, cleaned of NaNs and infinite values.
-
-    Raises:
-        ValueError: If feature count does not match expected columns.
-    """
-    raw_dict = extract_all_acoustic_features(y, sr=sr)
-
-    # Assemble feature vector in the EXACT specified column order
-    values = [raw_dict.get(col_name, 0.0) for col_name in feature_columns]
-    feature_vector = np.array([values], dtype=np.float64)
-
-    # Sanitize any NaNs or infinities with zero fallback
-    feature_vector = np.nan_to_num(feature_vector, nan=0.0, posinf=0.0, neginf=0.0)
-
-    if feature_vector.shape[1] != len(feature_columns):
-        raise ValueError(
-            f"Feature dimension mismatch: expected {len(feature_columns)} features, "
-            f"extracted {feature_vector.shape[1]}."
-        )
-
-    return feature_vector
+    row = np.array([[features[name] for name in feature_columns]], dtype=np.float64)
+    return np.nan_to_num(row, nan=0.0, posinf=0.0, neginf=0.0)

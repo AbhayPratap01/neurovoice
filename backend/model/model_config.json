@@ -1,13 +1,9 @@
 {
-  "model_name": "Exp C2 - Random Forest (ANOVA-F, d=4, class_weight=balanced)",
-  "feature_count": 100,
-  "target_sample_rate": 8000,
-  "trim_top_db": 25.0,
-  "min_duration_sec": 1.0,
+  "model_name": "Random Forest (200 trees, depth 4) on 20 of 100 features",
   "decision_threshold": 0.5,
   "class_mapping": {
-    "0": "Healthy voice pattern",
-    "1": "Parkinson's-related voice pattern"
+    "0": "Closer to the healthy recordings",
+    "1": "Closer to the Parkinson's recordings"
   },
-  "disclaimer": "Educational and research prototype only. Not a clinical diagnostic system. Clinical diagnosis requires comprehensive neurological evaluation by licensed medical professionals."
+  "disclaimer": "Student research prototype, not a medical device. The result cannot show whether someone has or does not have Parkinson's disease. For any health concern, see a doctor."
 }

@@ -16,8 +16,7 @@ export default function Footer() {
                 NeuroVoice
               </div>
               <p className="mt-1 max-w-sm text-xs leading-5 text-slate-500 dark:text-slate-400">
-                Academic voice-biomarker research prototype exploring acoustic speech
-                characteristics with machine learning.
+                Student research prototype that compares voice recordings with machine learning.
               </p>
             </div>
           </div>
@@ -38,7 +37,7 @@ export default function Footer() {
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
             <a
-              href="https://github.com/AbhayPratap01"
+              href="https://github.com/AbhayPratap01/neurovoice"
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1.5 transition hover:text-slate-900 dark:hover:text-white"
@@ -51,10 +50,10 @@ export default function Footer() {
 
         <div className="mt-8 flex flex-col justify-between gap-3 border-t border-slate-200/70 pt-6 text-[11px] text-slate-400 dark:border-white/[0.06] dark:text-slate-500 sm:flex-row sm:items-center">
           <p>
-            Experimental research prototype — not a clinical diagnostic tool or medical device.
+            Not a medical device. It cannot diagnose or rule out any disease.
           </p>
           <p className="font-mono-tabular">
-            Exp C2 · Random Forest (ANOVA-F) · 8 kHz Pipeline
+            Random Forest · 100 features · 8 kHz audio
           </p>
         </div>
       </div>
