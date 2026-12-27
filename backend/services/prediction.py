@@ -7,7 +7,7 @@ from typing import Any
 import joblib
 import numpy as np
 
-from services.audio_preprocessing import preprocess_audio
+from services.audio_preprocessing import TARGET_SAMPLE_RATE, preprocess_audio
 from services.feature_extraction import extract_features_vector
 
 MODEL_DIR = Path(__file__).resolve().parent.parent / "model"
@@ -28,6 +28,12 @@ class VoiceClassifier:
             raise ValueError(
                 f"The model expects {expected} features, but {len(self.feature_columns)} are listed."
             )
+
+    def warm_up(self) -> None:
+        """The audio library compiles code on first use, which can take over 20 seconds on a
+        small server. Doing it early spares the first visitor the wait."""
+        noise = np.random.default_rng(0).normal(size=2 * TARGET_SAMPLE_RATE).astype(np.float32)
+        self.predict_features(extract_features_vector(noise, self.feature_columns))
 
     def predict(self, audio_bytes: bytes) -> dict[str, Any]:
         """WAV bytes in, result out. Raises AudioValidationError for unusable audio."""

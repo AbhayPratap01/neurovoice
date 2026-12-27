@@ -2,6 +2,7 @@
 
 import logging
 import os
+import threading
 import time
 from contextlib import asynccontextmanager
 from typing import Any
@@ -27,6 +28,8 @@ async def lifespan(app: FastAPI):
     # Loading once at startup means a broken model stops the deploy, not a user's request.
     app.state.classifier = VoiceClassifier()
     logger.info("Model loaded: %s", app.state.classifier.config["model_name"])
+    # In the background, so the server can answer health checks at once.
+    threading.Thread(target=app.state.classifier.warm_up, daemon=True).start()
     yield
 
 
