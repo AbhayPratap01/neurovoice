@@ -120,3 +120,7 @@ Recordings are analysed in memory and are not saved. Results are not written to 
 - [exinc-psharma](https://github.com/exinc-psharma): improved voice model ([pull request 2](https://github.com/AbhayPratap01/neurovoice/pull/2))
 
 In December 2026, an AI coding assistant wrote most of a revision: tests, input checks, the evaluation script, clearer wording and this README. The trained model and its predictions did not change.
+
+## License
+
+[MIT](LICENSE)
